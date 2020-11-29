@@ -9,7 +9,7 @@ scMC outputs a corrected data by projecting cells into a shared embedding space,
 scMC R package can be easily installed from Github using devtools:  
 
 ```
-devtools::install_github("amsszlh/scMC")
+devtools::install_github("sqjin/scMC_SeuratWrapper")
 ```
 
 ## Vignettes
