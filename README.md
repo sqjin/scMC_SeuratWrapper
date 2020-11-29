@@ -18,7 +18,7 @@ devtools::install_github("sqjin/scMC_SeuratWrapper")
 ## Tutorials
 Please check the tutorial directory of the repo.
 
-- [R Markdown: Demo of scMC Seurat Wrapper (in-house, SJ2020)](https://htmlpreview.github.io/?https://github.com/sqjin/scMC_SeuratWrapper/blob/master/tutorial/demo_scMC_SeuratWrapper_SJ2020.html)
+- [R Markdown: Demo of scMC Seurat Wrapper (in-house, SJ2020)](https://htmlpreview.github.io/?https://github.com/sqjin/scMC_SeuratWrapper/blob/main/tutorial/demo_scMC_SeuratWrapper_SJ2020.html)
 
 - [R code: Demo of scMC Seurat Wrapper (in-house, SJ2020)](https://github.com/sqjin/scMC_SeuratWrapper/blob/main/tutorial/demo_scMC_SeuratWrapper_SJ2020.R)
 
