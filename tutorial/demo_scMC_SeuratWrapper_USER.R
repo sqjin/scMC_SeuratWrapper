@@ -48,7 +48,7 @@ object.list <- lapply(X = object.list, FUN = function(x) {
 
 ########### Part II: Perform an integrated analysis using scMC ###########
 future::plan("multiprocess", workers = 4)
-object.list <- vector("list", length(sample.name))
+options(future.rng.onMisuse="ignore")
 
 combined <- RunscMC(object.list)
 

@@ -94,7 +94,7 @@ object.list <- lapply(X = object.list, FUN = function(x) {
 # Part II: Perform an integrated analysis using scMC
 ```{r,message=FALSE,warning=FALSE}
 future::plan("multiprocess", workers = 4)
-object.list <- vector("list", length(sample.name))
+options(future.rng.onMisuse="ignore")
 ```
 ## Step2. identify clusters with different resolution for each condition
 ```{r,message=FALSE,warning=FALSE}
