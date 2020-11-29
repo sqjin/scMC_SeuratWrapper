@@ -81,9 +81,10 @@ dimPlot <- function(object, colors.use = NULL, colors.ggplot = FALSE, reduction 
       colors.use <- scPalette(numCluster)
     }
   }
+  if (!is.null(split.by)) {shuffle = FALSE}
   if (combine) {
     gg <- DimPlot(object, reduction = reduction, group.by = group.by, split.by = split.by, shape.by = shape.by,
-                  shuffle = shuffle, seed = seed, pt.size = pt.size, cols = colors.use, combine = combine,...) +
+                  shuffle = shuffle, seed = seed, pt.size = pt.size, cols = colors.use, combine = combine) +
       theme(axis.title.x = element_text(size = 10), axis.title.y = element_text(size = 10)) +
       theme(axis.text.x = element_text(size = 8), axis.text.y = element_text(size = 8), axis.line = element_line(colour = 'black')) +
       theme(plot.title = element_text(size = 10, face = "bold", hjust = 0.5))

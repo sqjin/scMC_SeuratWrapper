@@ -126,8 +126,7 @@ identifyDEG <- function(object, ident.1 = NULL, ident.2 = NULL, group.by = NULL,
     }, error = function(e) {
       doHeatmap(object, features = top.markers$gene, group.by = group.by, additional.group.by = additional.group.by, colors.use = colors.use)
     })
-
-    ggsave(filename = paste0("heatmap_DEG_analysis_", group.by), device = "pdf")
+    ggsave(filename = paste0("heatmap_DEG_analysis_", group.by,".pdf"), device = "pdf")
     print(gg)
   }
   if (gg.return) {
