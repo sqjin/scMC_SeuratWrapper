@@ -23,7 +23,6 @@ Please check the tutorial directory of the repo.
 - [R code: Demo of scMC Seurat Wrapper (in-house, SJ2020)](https://github.com/sqjin/scMC_SeuratWrapper/blob/main/tutorial/demo_scMC_SeuratWrapper_SJ2020.R)
 
 
-
 ## Help
 If you have any problems, comments or suggestions, please contact us at Lihua Zhang (lihuaz1@uci.edu).
 
