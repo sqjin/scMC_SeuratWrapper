@@ -6,8 +6,7 @@ library(patchwork)
 library(dplyr)
 library(ggplot2)
 setwd("/Users/suoqinjin/Documents/scMC_SeuratWrapper")
-future::plan("multiprocess", workers = 4)
-options(future.rng.onMisuse="ignore")
+
 # import data
 load("/Users/suoqinjin/Documents/scMC_SeuratWrapper/tutorial/data_dermis.rda")
 data.input <- data_dermis
@@ -18,40 +17,49 @@ object.list <- vector("list", length(sample.name))
 names(object.list) <- sample.name
 for (i in 1:length(object.list)) {
   # Initialize the Seurat object with the raw (non-normalized data) for each dataset
-  object.list0 <- CreateSeuratObject(counts = data.input[[i]], min.cells = 3, min.features = 200)
+  x <- CreateSeuratObject(counts = data.input[[i]], min.cells = 3, min.features = 200, project = sample.name[i])
   # calculate mitochondrial QC metrics
-  object.list0[["percent.mt"]] <- PercentageFeatureSet(object.list0, pattern = "^mt-")
-  object.list0$sample.name <- sample.name[i]
-  object.list[[i]] <-  object.list0
-  rm(object.list0)
+  x[["percent.mt"]] <- PercentageFeatureSet(x, pattern = "^mt-")
+  x$sample.name <- sample.name[i]
+  x <- RenameCells(x, new.names = paste0(Cells(x), "_", x$sample.name))
+  object.list[[i]] <-  x
+  rm(x)
 }
+lapply(object.list, function(x) dim(x@assays$RNA@data))
 
 # step1. pre-processing each dataset
 ##  QC and selecting cells for further analysis
+nFeature_RNA1 = c(7000, 7000); nCount_RNA1 = c(40000, 40000); percent.mt1 = c(10, 10)
 for (i in 1:length(object.list)) {
   # Visualize QC metrics as a violin plot
-  gg <- VlnPlot(object.list[[i]], features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3, pt.size = 0.0001,cols=c("#a6cee3"))
+  gg <- VlnPlot(object.list[[i]], features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3, pt.size = 0.0001,cols=c("#a6cee3")) + geom_hline(yintercept = percent.mt1[i], linetype = 2)
   print(gg)
+  cowplot::save_plot(filename=paste0("QC1_", sample.name[i],"_.pdf"), plot=gg, base_width = 7, base_height = 4.5)
+  # VlnPlot(object.list[[i]], features = c("percent.mt"))+ geom_hline(yintercept = 15, linetype = 2)
   Sys.sleep(2)
-  # plot1 <- FeatureScatter(object.list[[i]], feature1 = "nCount_RNA", feature2 = "percent.mt", pt.size = 0.1,cols=c("black"))
-  # plot2 <- FeatureScatter(object.list[[i]], feature1 = "nCount_RNA", feature2 = "nFeature_RNA", pt.size = 0.1,cols=c("black"))
-  # plot1 + plot2
-  object.list[[i]] <- subset(object.list[[i]], subset = nFeature_RNA < 7000 & nCount_RNA < 40000 & percent.mt < 10)
+  plot1 <- FeatureScatter(object.list[[i]], feature1 = "nCount_RNA", feature2 = "percent.mt", pt.size = 0.1,cols=c("black")) + geom_hline(yintercept = percent.mt1[i], linetype = 2)
+  plot2 <- FeatureScatter(object.list[[i]], feature1 = "nCount_RNA", feature2 = "nFeature_RNA", pt.size = 0.1,cols=c("black")) + geom_hline(yintercept = nFeature_RNA1[i], linetype = 2)
+  gg <- wrap_plots(plots = plot1, plot2, ncol = 2)
+  print(gg)
+  cowplot::save_plot(filename=paste0("QC2_", sample.name[i],"_.pdf"), plot=gg, base_width = 10, base_height = 3.5)
+  object.list[[i]] <- subset(object.list[[i]], subset = (nFeature_RNA < nFeature_RNA1[i]) & (nCount_RNA < nCount_RNA1[i]) & (percent.mt < percent.mt1[i]))
 }
 lapply(object.list, function(x) dim(x@assays$RNA@data))
 
 ## Normalizing, scaling the data and feature selection
-for (i in 1:length(object.list)) {
-  x <- NormalizeData(object.list[[i]], verbose = FALSE)
+object.list <- lapply(X = object.list, FUN = function(x) {
+  x <- NormalizeData(x, verbose = FALSE)
   x <- FindVariableFeatures(x, verbose = FALSE, nfeatures = 3000)
- #x <- FindVariableFeatures(x, selection.method = "mean.var.plot", verbose = FALSE, mean.cutoff = c(0.01, 5), dispersion.cutoff = c(0.25, Inf))
+  #x <- FindVariableFeatures(x, selection.method = "mean.var.plot", verbose = FALSE, mean.cutoff = c(0.01, 5), dispersion.cutoff = c(0.25, Inf))
   # perform scaling on the previously identified variable features
   x <- ScaleData(x, verbose = FALSE)
-  object.list[[i]] <- x
-}
+})
 
 
 ########### Part II: Perform an integrated analysis using scMC ###########
+future::plan("multiprocess", workers = 4)
+object.list <- vector("list", length(sample.name))
+
 # step2. identify clusters with different resolution for each condition
 # compute SNN
 object.list <- identifyNeighbors(object.list)
@@ -68,11 +76,12 @@ object.list <- identifyMarkers(object.list)
 ## step 5. Learn technical variation between any two datasets
 structured_mat <- learnTechnicalVariation(object.list, features.integration)
 
-## step 7. Learn a shared embedding of cells across all datasets after removing technical variation
+## step 6. Learn a shared embedding of cells across all datasets after removing technical variation
 combined <- merge(x = object.list[[1]],y = object.list[2:length(x = object.list)])
 combined@meta.data <- combined@meta.data %>% select(-starts_with("RNA_snn_res"))
+combined$sample.name <- factor(combined$sample.name, levels = sample.name)
 VariableFeatures(combined) <- features.integration
-combined <- integrateData(combined, structured_mat, lambda = 1)
+combined <- integrateData(combined, structured_mat)
 
 ########### Part III: Run the standard workflow for visualization and clustering ###########
 nPC = 40
@@ -93,6 +102,14 @@ pdf('dermis_heatmap112.pdf')
 doHeatmap(combined, features=top10$gene, group.by='ident', additional.group.by = c('sample.name'))
 dev.off()
 
+## Visualization and annotation
+### Feature plot of known marker genes
+features = c('Lox','Ptch1','Cd68','Pecam1','Myh11','Plp1')
+gg <- featurePlot(combined, features = features, show.legend = F, show.axes = F)
+gg <- patchwork::wrap_plots(plots = gg, ncol = 3)
+gg
+cowplot::save_plot(filename=paste0("overlayKnownMarkers_integration_dermis", "_umap.pdf"), plot=gg, base_width = 5.5, base_height = 6)
+
 
 ## Annotation
 ## Labeling the clusters by cell type ##
@@ -103,31 +120,54 @@ new.order <- c("Hh-inactive Fib", "Hh-active Fib","Immune","Endotheial", "Muscle
 combined@active.ident <- factor(combined@active.ident, levels = new.order)
 
 
-## Visualization
-dimPlot(combined, reduction = "umap", label = TRUE)
-dimPlot(combined, reduction = "umap", split.by = "sample.name", combine = T)
-
+## Visualize cells onto the low-dimensional space
 p1 <- dimPlot(combined, reduction = "umap", group.by = "sample.name", colors.ggplot = T)
 p2 <- dimPlot(combined, reduction = "umap", label = F)
 gg <- patchwork::wrap_plots(p1, p2, ncol = 2)
 gg
 cowplot::save_plot(filename=paste0("integration_dermis", "_umap.pdf"), plot=gg, base_width = 8, base_height = 3)
 
-features = c('Pdgfra','Lox','Ptch1','Gli1')
-gg <- featurePlot(combined, features = features, show.legend = F, show.axes = F)
-gg <- patchwork::wrap_plots(plots = gg, ncol = 4)
-gg
-cowplot::save_plot(filename=paste0("overlayKnownMarkers_integration_dermis", "_umap.pdf"), plot=gg, base_width = 5.5, base_height = 6)
+# Split the plot into each dataset
+dimPlot(combined, reduction = "umap", split.by = "sample.name",  combine = T)
 
+
+### Violin plot
+#### Stacked violin plot
 features = c('Lox','Ptch1','Cd68','Pecam1','Myh11','Plp1')
 gg <- StackedVlnPlot(combined, features = features)
 gg
 cowplot::save_plot(paste0("violin_markers", "_integration_dermis", ".pdf"), gg, base_height = 3.5, base_width = 2)
 
-gg <- vlnPlot(combined, features = features, stat.add = T, comparisons = list(c("Hh-inactive Fib", "Hh-active Fib")))
-patchwork::wrap_plots(plots = gg, ncol = 2)
+#### Splitted violin plot
+features = c('Lox','Ptch1','Cd68','Pecam1','Myh11','Plp1')
+gg <- StackedVlnPlot(combined, features = features, split.by = "sample.name")
+gg
 
+#### Violin plot with statistical test
+features = c('Pdgfra','Lox','Ptch1','Gli1')
+gg <- vlnPlot(combined, features = features, stat.add = T, comparisons = list(c("Hh-inactive Fib", "Hh-active Fib")))
+patchwork::wrap_plots(plots = gg, ncol = 4)
+
+### Dot plot
+dotPlot(combined, features =c('Lox','Ptch1','Cd68','Pecam1','Myh11','Plp1'))
+
+#### Splitted Dot plot
 dotPlot(combined, features = c('Pdgfra','Lox','Ptch1','Gli1'), split.by = "sample.name", idents = c("Hh-inactive Fib", "Hh-active Fib"))
+
+
+# Part IV: Downstream analysis
+combined$clusters.final <- Idents(combined)
+
+## Compute the proportion
+gg1 <- computeProportion(combined, x = "clusters.final", fill = "sample.name")
+gg2 <- computeProportion(combined, x = "sample.name", fill = "clusters.final", colors.use = scPalette(6))
+gg1 + gg2
+
+## DEG analysis
+markers.sample <- identifyDEG(combined, group.by = "sample.name")
+
+## GO entichment analysis
+res.go <- getEnrichedGO(markers, category = "BP", do.simplify = F, idents = c("Hh-inactive Fib", "Hh-active Fib"))
 
 
 # save data
@@ -147,19 +187,5 @@ write.table(top10,file = "markersTop10_integration_dermis.txt",sep = '\t')
 # combined.loom <- loomR::connect(filename = "scMC_dermis_SeuratV4.loom", mode = "r")
 # combined <- as.Seurat(combined.loom)
 load("scMC_dermis_SeuratV4.RData")
-
-############# Downstream analysis ##################
-## Compute the proportion
-gg1 <- computeProportion(combined, x = "clusters.final", fill = "sample.name", colors.use = "Set2")
-gg2 <- computeProportion(combined, x = "sample.name", fill = "clusters.final", colors.use = scPalette(6))
-gg1 + gg2
-
-## DEG analysis
-markers.sample <- identifyDEG(combined, group.by = "sample.name")
-
-unique(markers$cluster)
-res.go <- getEnrichedGO(markers.sample, category = "BP", do.simplify = F)
-
-
 
 
