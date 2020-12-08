@@ -99,7 +99,8 @@ top10 <- markers %>% group_by(cluster) %>% top_n(n = 10, wt = avg_log2FC)
 pdf('dermis_heatmap112.pdf')
 #DoHeatmap(combined, features = top10$gene) + scale_fill_gradientn(colors = color.heatmap.use) + NoLegend()
 #doHeatmap(combined, features = top10$gene)
-doHeatmap(combined, features=top10$gene, group.by='ident', additional.group.by = c('sample.name'))
+doHeatmap(combined, features=top10$gene, group.by='ident', additional.group.by = c('sample.name'))+
+  theme(axis.text.y = element_text(size = 6))
 dev.off()
 
 ## Visualization and annotation
