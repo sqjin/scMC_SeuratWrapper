@@ -188,5 +188,65 @@ write.table(top10,file = "markersTop10_integration_dermis.txt",sep = '\t')
 # combined.loom <- loomR::connect(filename = "scMC_dermis_SeuratV4.loom", mode = "r")
 # combined <- as.Seurat(combined.loom)
 load("scMC_dermis_SeuratV4.RData")
+       
+       
+ ############# Downstream analysis ##################
+## Compute the proportion
+gg1 <- computeProportion(combined, x = "clusters.final", fill = "conditions", ylabel = "Cellular composition (%)")
+gg2 <- computeProportion(combined, x = "conditions", fill = "clusters.final", colors.use = scPalette(nlevels(combined$clusters.final)),ylabel = "Cellular composition (%)")
+gg <- patchwork::wrap_plots(gg1, gg2, ncol = 2,widths = c(3, 1))
+gg
+cowplot::save_plot(filename=paste0("percent_integration_iPSC_D12_LacZ&KD", "_scMC_K9.pdf"), plot=gg, base_width = 6, base_height = 4)
+
+
+## DEG analysis
+markers.conditions <- identifyDEG(combined, group.by = "conditions")
+top10.conditions <- markers.conditions %>% group_by(cluster) %>% top_n(n = 15, wt = avg_log2FC)
+pdf('heatmap_DEG__conditions_iPSC_D12_LacZ_vs_KD.pdf', width = 4, height = 5)
+doHeatmap(combined, features=top10.conditions$gene, group.by='conditions')
+dev.off()
+
+unique(markers$cluster)
+res.KEGG <- getEnrichedGO(markers.conditions, GO.old = res.KEGG, category = "KEGG", do.simplify = F, OrgDb= "org.Hs.eg.db", organism = "hsa",
+                          file.name = "KEGG_comparison_DEG_conditions_iPSC_D12_LacZ_vs_KD", width = 6, height = 5)
+
+
+# gene scoring analysis
+library(tidyverse)
+library(readxl)
+
+s.genes <- Seurat::cc.genes$s.genes
+s.genes <- s.genes[s.genes %in% rownames(combined)] # genes in dataset
+g2m.genes <- Seurat::cc.genes$g2m.genes
+g2m.genes <- g2m.genes[g2m.genes %in% rownames(combined)] # genes in dataset
+combined <- CellCycleScoring(object = combined, s.features = s.genes, g2m.features = g2m.genes, set.ident = F)
+combined$Phase <- factor(combined$Phase, levels = c("G1","S","G2M"))
+colors.phase <- c("#bdbdbd", "#e7298a","#78c679")
+gg <- dimPlot(combined, reduction = "umap", group.by = "Phase",split.by = "conditions", colors.use = colors.phase, combine = T)
+cowplot::save_plot(filename=paste0("integration_iPSC_D12_LacZ&KD", "_umap_cellcycle_scMC.pdf"), plot=gg, base_width = 6, base_height = 3)
+
+
+geneSets <- excel_sheets("/Users/suoqinjin/Google Drive/projects/project_Tim/scRNA-seq/signature_genes_iPSC_reprogramming.xlsx")
+geneSets <- geneSets[15:18]
+for (i in 1:length(geneSets)) {
+  genes <- read_excel("/Users/suoqinjin/Google Drive/projects/project_Tim/scRNA-seq/signature_genes_iPSC_reprogramming.xlsx", sheet =  geneSets[i])
+  genes.use <- toupper(genes[,1][[1]])
+  genes.use <- genes.use[genes.use %in% rownames(combined)]
+  combined <- AddModuleScore(combined, features = list(genes.use), name = geneSets[i],assay = "RNA")
+}
+names(combined@meta.data) <- gsub("1","",names(combined@meta.data))
+names(combined@meta.data) <- gsub("signaling1","signaling",names(combined@meta.data))
+
+gg <- featurePlot(combined, features = geneSets, show.legend = T, show.axes = F)
+gg <- patchwork::wrap_plots(plots = gg, ncol = 4)
+gg
+cowplot::save_plot(filename=paste0("overlaySignalingScores_integration_iPSC_D12_LacZ&KD", "_umap_scMC.png"), plot=gg, base_width = 9, base_height = 2.5)
+
+gg <- vlnPlot(combined, group.by = 'conditions',features = geneSets, show.median = T ,colors.ggplot = T )
+gg <- patchwork::wrap_plots(plots = gg, ncol = 4)
+cowplot::save_plot(filename=paste0("violinSignalingScores_iPSC_D12_LacZ_vs_KD", ".png"), plot=gg, base_width = 6, base_height = 3.5)
+
+
+
 
 
