@@ -12,6 +12,7 @@ dimPlot(
   group.by = NULL,
   split.by = NULL,
   shape.by = NULL,
+  label = FALSE,
   shuffle = TRUE,
   seed = 1,
   pt.size = 1e-04,
@@ -34,6 +35,8 @@ dimPlot(
 \item{split.by}{Name of a metadata column to split plot by;}
 
 \item{shape.by}{If NULL, all points are circles (default).}
+
+\item{label}{whether label the clusters in the 2D-space}
 
 \item{shuffle}{Whether to randomly shuffle the order of points. This can be useful for crowded plots if points of interest are being buried.}
 

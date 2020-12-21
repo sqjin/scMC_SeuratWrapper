@@ -22,6 +22,7 @@ doHeatmap(
   slot = "scale.data",
   assay = NULL,
   label = TRUE,
+  text.size = 8,
   size = 4,
   hjust = 0,
   angle = 45,
@@ -69,6 +70,8 @@ if \code{slot} is 'scale.data', 6 otherwise}
 \item{assay}{Assay to pull from}
 
 \item{label}{Label the cell identies above the color bar}
+
+\item{text.size}{text size of gene names}
 
 \item{size}{Size of text above color bar}
 

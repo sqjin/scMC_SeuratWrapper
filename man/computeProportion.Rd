@@ -15,7 +15,7 @@ computeProportion(
   title.name = NULL,
   legend.title = NULL,
   xlabel = NULL,
-  ylabel = "Composition (\%)",
+  ylabel = "Cellular composition (\%)",
   width = 0.8,
   show.legend = TRUE,
   x.lab.rot = TRUE,

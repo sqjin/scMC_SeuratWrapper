@@ -16,6 +16,9 @@ identifyDEG(
   test.use = "wilcox",
   do.plot = TRUE,
   gg.return = FALSE,
+  file.name = "heatmap_DEG",
+  width = NA,
+  height = NA,
   n.top = 10,
   additional.group.by = NULL,
   colors.use = NULL,
@@ -44,6 +47,10 @@ identifyDEG(
 \item{do.plot}{whether plot the heatmap}
 
 \item{gg.return}{whether return the ggplot object}
+
+\item{file.name}{if not NULL, it will automatically save a PDF figure of the heatmap}
+
+\item{width, height}{set the figure size when saving figures}
 
 \item{n.top}{the number of genes per cell group shown in the heatmap}
 

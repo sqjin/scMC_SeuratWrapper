@@ -16,7 +16,7 @@ getEnrichedGO(
   n.colors = 8,
   direction = 1,
   dot.size = 3,
-  title.name = "GO enrichment analysis",
+  title.name = " enrichment analysis",
   legend.remove = FALSE,
   file.name = "GO_comparison_DEG_clusters",
   width = NA,

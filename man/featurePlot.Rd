@@ -8,6 +8,7 @@ featurePlot(
   object,
   features,
   colormap = NULL,
+  n.colors = 9,
   color.direction = 1,
   show.text.axis = FALSE,
   show.legend = T,
@@ -28,6 +29,8 @@ featurePlot(
 \item{features}{Features to plot (gene expression, metrics)}
 
 \item{colormap}{RColorbrewer palette to use (check available palette using RColorBrewer::display.brewer.all()). default will use customed color palette}
+
+\item{n.colors}{Number of colors when setting a color name based on RColorBrewer::brewer.all()}
 
 \item{color.direction}{Sets the order of colours in the scale. If 1, the default, colours are as output by RColorBrewer::brewer.pal(). If -1, the order of colours is reversed.}
 
