@@ -1,5 +1,6 @@
 #
 rm(list=ls())
+reticulate::use_python("/Users/suoqinjin/opt/miniconda3/bin/python", required=T)
 library(scMC)
 library(Seurat)
 library(patchwork)
