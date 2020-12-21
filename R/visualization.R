@@ -59,6 +59,7 @@ scPalette <- function(n) {
 #' (for example, orig.ident); pass 'ident' to group by identity class
 #' @param split.by Name of a metadata column to split plot by;
 #' @param shape.by If NULL, all points are circles (default).
+#' @param label whether label the clusters in the 2D-space
 #' @param shuffle Whether to randomly shuffle the order of points. This can be useful for crowded plots if points of interest are being buried.
 #' @param seed Sets the seed if randomly shuffling the order of points.
 #' @param pt.size size of the dots
@@ -71,7 +72,7 @@ scPalette <- function(n) {
 #' @import ggplot2
 #' @importFrom Seurat DimPlot
 dimPlot <- function(object, colors.use = NULL, colors.ggplot = FALSE, reduction = NULL,
-                    group.by = NULL, split.by = NULL, shape.by = NULL, shuffle = TRUE, seed = 1,
+                    group.by = NULL, split.by = NULL, shape.by = NULL, label = FALSE, shuffle = TRUE, seed = 1,
                     pt.size = 0.0001, combine = TRUE,...) {
   if (is.null(colors.use)) {
     numCluster <- length(levels(Idents(object)))
@@ -83,19 +84,26 @@ dimPlot <- function(object, colors.use = NULL, colors.ggplot = FALSE, reduction 
   }
   if (!is.null(split.by)) {shuffle = FALSE}
   if (combine) {
-    gg <- DimPlot(object, reduction = reduction, group.by = group.by, split.by = split.by, shape.by = shape.by,
-                  shuffle = shuffle, seed = seed, pt.size = pt.size, cols = colors.use, combine = combine) +
+    gg <- DimPlot(object, reduction = reduction, group.by = group.by, split.by = split.by, shape.by = shape.by, label = label,
+                  shuffle = shuffle, seed = seed, pt.size = pt.size, cols = colors.use, combine = combine,...) +
       theme(axis.title.x = element_text(size = 10), axis.title.y = element_text(size = 10)) +
       theme(axis.text.x = element_text(size = 8), axis.text.y = element_text(size = 8), axis.line = element_line(colour = 'black')) +
       theme(plot.title = element_text(size = 10, face = "bold", hjust = 0.5))
   } else {
-    gg <- DimPlot(object, reduction = reduction, group.by = group.by, split.by = split.by, shape.by = shape.by, shuffle = shuffle, seed = seed,
+    gg <- DimPlot(object, reduction = reduction, group.by = group.by, split.by = split.by, shape.by = shape.by, label = label, shuffle = shuffle, seed = seed,
                   pt.size = pt.size, cols = colors.use, combine = combine, ...)
     for(i in 1:length(gg)) {
       gg[[i]] <- gg[[i]] +
         theme(axis.title.x = element_text(size = 10), axis.title.y = element_text(size = 10)) +
         theme(axis.text.x = element_text(size = 8), axis.text.y = element_text(size = 8), axis.line = element_line(colour = 'black')) +
         theme(plot.title = element_text(size = 10, face = "bold", hjust = 0.5))
+      xlims <- ggplot_build(gg[[i]])$layout$panel_scales_x[[1]]$range$range
+      xlims <- c(xlims[1]+max(xlims[1]*0.1, -1), xlims[2]+min(xlims[2]*0.1, 1))
+      # xlims[1] <- max(xlims[1]*1.1, floor(xlims[1]))
+      # xlims[2] <- min(xlims[2]*1.1, ceiling(xlims[2]))
+      ylims <- ggplot_build(gg[[i]])$layout$panel_scales_y[[1]]$range$range
+      ylims <- c(ylims[1]+max(ylims[1]*0.1, -1), ylims[2]+min(ylims[2]*0.1, 1))
+      gg[[i]] <- gg[[i]] + xlim(xlims) + ylim(ylims)
     }
   }
   return(gg)
@@ -107,6 +115,7 @@ dimPlot <- function(object, colors.use = NULL, colors.ggplot = FALSE, reduction 
 #' @param object seurat object
 #' @param features Features to plot (gene expression, metrics)
 #' @param colormap RColorbrewer palette to use (check available palette using RColorBrewer::display.brewer.all()). default will use customed color palette
+#' @param n.colors Number of colors when setting a color name based on RColorBrewer::brewer.all()
 #' @param color.direction Sets the order of colours in the scale. If 1, the default, colours are as output by RColorBrewer::brewer.pal(). If -1, the order of colours is reversed.
 #' @param show.text.axis whther show axis text
 #' @param show.legend whether show individual legend
@@ -126,13 +135,22 @@ dimPlot <- function(object, colors.use = NULL, colors.ggplot = FALSE, reduction 
 #' @examples
 #' @import ggplot2
 #' @importFrom Seurat FeaturePlot
-featurePlot <- function(object, features, colormap = NULL, color.direction = 1,show.text.axis = FALSE, show.legend = T, show.legend.combined = F, show.axes = T,
+featurePlot <- function(object, features, colormap = NULL, n.colors = 9, color.direction = 1,show.text.axis = FALSE, show.legend = T, show.legend.combined = F, show.axes = T,
                         reduction = NULL, group.by = NULL, split.by = NULL, shape.by = NULL,
                         pt.size = 0.1, combine = FALSE,...) {
 
   if (is.null(colormap)) {
     colormap.use <- grDevices::colorRampPalette(c("#FFFFEF", "#FFFF00", "#FF0000", "#0A0000"))(64)
     colormap.use[1] <- "#E5E5E5"
+  } else {
+    colormap.use <- tryCatch({
+      RColorBrewer::brewer.pal(n = n.colors, name = colormap)
+    }, error = function(e) {
+      scales::viridis_pal(option = colormap, direction = -1)(n.colors)
+    })
+    if (color.direction == -1) {
+      colormap.use <- rev(colormap.use)
+    }
   }
 
   if (combine) {
@@ -143,11 +161,12 @@ featurePlot <- function(object, features, colormap = NULL, color.direction = 1,s
       theme(axis.title.x = element_text(size = 10), axis.title.y = element_text(size = 10)) +
       theme(axis.text.x = element_text(size = 8), axis.text.y = element_text(size = 8), axis.line = element_line(colour = 'black')) +
       theme(plot.title = element_text(size = 10, face = "bold", hjust = 0.5))
-    if (is.null(colormap)) {
-      gg <- gg + scale_colour_gradientn(colours = colormap.use, guide = guide_colorbar(title = NULL, ticks = T, label = T, barwidth = 0.3), na.value = "lightgrey")
-    } else {
-      gg <- gg + scale_color_distiller(palette = colormap, direction = color.direction, guide = guide_colorbar(title = NULL, ticks = T, label = T, barwidth = 0.5), na.value = "lightgrey")
-    }
+    gg <- gg + scale_colour_gradientn(colours = colormap.use, guide = guide_colorbar(title = NULL, ticks = T, label = T, barwidth = 0.3), na.value = "lightgrey")
+    # if (is.null(colormap)) {
+    #   gg <- gg + scale_colour_gradientn(colours = colormap.use, guide = guide_colorbar(title = NULL, ticks = T, label = T, barwidth = 0.5), na.value = "lightgrey")
+    # } else {
+    #   gg <- gg + scale_color_distiller(palette = colormap, direction = color.direction, guide = guide_colorbar(title = NULL, ticks = T, label = T, barwidth = 0.5), na.value = "lightgrey")
+    # }
     if (!show.text.axis) {
       gg <- gg + theme(axis.ticks=element_blank(), axis.text=element_blank())
     }
@@ -171,11 +190,20 @@ featurePlot <- function(object, features, colormap = NULL, color.direction = 1,s
         theme(axis.title.x = element_text(size = 10), axis.title.y = element_text(size = 10)) +
         theme(axis.text.x = element_text(size = 8), axis.text.y = element_text(size = 8), axis.line = element_line(colour = 'black')) +
         theme(plot.title = element_text(size = 10, face = "bold", hjust = 0.5))
-      if (is.null(colormap)) {
-        gg[[i]] <- gg[[i]] + scale_colour_gradientn(colours = colormap.use, guide = guide_colorbar(title = NULL, ticks = T, label = T, barwidth = 0.3), na.value = "lightgrey")
-      } else {
-        gg[[i]] <- gg[[i]] + scale_color_distiller(palette = colormap, direction = color.direction, guide = guide_colorbar(title = NULL, ticks = T, label = T, barwidth = 0.5), na.value = "lightgrey")
-      }
+      gg[[i]] <- gg[[i]] + scale_colour_gradientn(colours = colormap.use, guide = guide_colorbar(title = NULL, ticks = T, label = T, barwidth = 0.3), na.value = "lightgrey")
+      # if (is.null(colormap)) {
+      #   gg[[i]] <- gg[[i]] + scale_colour_gradientn(colours = colormap.use, guide = guide_colorbar(title = NULL, ticks = T, label = T, barwidth = 0.3), na.value = "lightgrey")
+      # } else {
+      #   gg[[i]] <- gg[[i]] + scale_color_distiller(palette = colormap, direction = color.direction, guide = guide_colorbar(title = NULL, ticks = T, label = T, barwidth = 0.5), na.value = "lightgrey")
+      # }
+      xlims <- ggplot_build(gg[[i]])$layout$panel_scales_x[[1]]$range$range
+      xlims <- c(xlims[1]+max(xlims[1]*0.1, -1), xlims[2]+min(xlims[2]*0.1, 1))
+      # xlims[1] <- max(xlims[1]*1.1, floor(xlims[1]))
+      # xlims[2] <- min(xlims[2]*1.1, ceiling(xlims[2]))
+      ylims <- ggplot_build(gg[[i]])$layout$panel_scales_y[[1]]$range$range
+      ylims <- c(ylims[1]+max(ylims[1]*0.1, -1), ylims[2]+min(ylims[2]*0.1, 1))
+      gg[[i]] <- gg[[i]] + xlim(xlims) + ylim(ylims)
+
       if (!show.text.axis) {
         gg[[i]] <- gg[[i]] + theme(axis.ticks=element_blank(), axis.text=element_blank())
       }
@@ -510,6 +538,7 @@ extract_max<- function(p){
 #' if \code{slot} is 'scale.data', 6 otherwise
 #' @param assay Assay to pull from
 # @param check.plot Check that plotting will finish in a reasonable amount of time
+#' @param text.size text size of gene names
 #' @param label Label the cell identies above the color bar
 #' @param size Size of text above color bar
 #' @param hjust Horizontal justification of text above color bar
@@ -556,6 +585,7 @@ doHeatmap <- function (object,
                        slot = "scale.data",
                        assay = NULL,
                        label = TRUE,
+                       text.size = 8,
                        size = 4,
                        hjust = 0,
                        angle = 45,
@@ -776,7 +806,8 @@ doHeatmap <- function (object,
         }
       }
     }
-    plot <- plot + theme(line = element_blank())
+    plot <- plot + theme(line = element_blank()) +
+      theme(axis.text.y = element_text(size = text.size))
     if (!is.null(color.heatmap)) {
       if (length(color.heatmap) == 1) {
         color.heatmap.use <- tryCatch({
@@ -912,6 +943,326 @@ RandomName <- function(length = 5L, ...) {
   } else {
     return(lhs)
   }
+}
+
+#' Run PHATE from Seurat object
+#'
+#' PHATE is a data reduction method specifically designed for visualizing
+#' **high** dimensional data in **low** dimensional spaces.
+#' To run, you must first install the `phate` python
+#' package (e.g. via pip install phate). Details on this package can be
+#' found here: \url{https://github.com/KrishnaswamyLab/PHATE}. For a more in depth
+#' discussion of the mathematics underlying PHATE, see the Nature Biotechnology paper here:
+#' \url{https://www.nature.com/articles/s41587-019-0336-3}.
+#'
+#' @param object Seurat object
+#' @param dims Which dimensions to use as input features, used only if
+#' \code{features} is NULL
+#' @param reduction Which dimensional reduction (PCA or ICA) to use for the
+#' PHATE input. Default is PCA
+#' @param features If set, run PHATE on this subset of features (instead of running on a
+#' set of reduced dimensions). Not set (NULL) by default; \code{dims} must be NULL to run
+#' on features
+#' @param assay Assay to pull data for when using \code{features}
+#' @param n.components Total number of dimensions to embed in PHATE.
+#' @param knn int, optional, default: 5
+#' number of nearest neighbors on which to build kernel
+#' @param decay int, optional, default: 40
+#' sets decay rate of kernel tails.
+#' If NA, alpha decaying kernel is not used
+#' @param n.landmark int, optional, default: 2000
+#' number of landmarks to use in fast PHATE
+#' @param gamma float, optional, default: 1
+#' Informational distance constant between -1 and 1.
+#' `gamma=1` gives the PHATE log potential, `gamma=0` gives
+#' a square root potential.
+#' @param t int, optional, default: 'auto'
+#' power to which the diffusion operator is powered
+#' sets the level of diffusion
+#' @param mds.solver {'sgd', 'smacof'}, optional, default: 'sgd'
+#' which solver to use for metric MDS. SGD is substantially faster,
+#' but produces slightly less optimal results. Note that SMACOF was used
+#' for all figures in the PHATE paper.
+#' @param knn.dist.method string, optional, default: 'euclidean'.
+#' recommended values: 'euclidean', 'cosine', 'precomputed'
+#' Any metric from `scipy.spatial.distance` can be used
+#' distance metric for building kNN graph. If 'precomputed',
+#' `data` should be an n_samples x n_samples distance or
+#' affinity matrix. Distance matrices are assumed to have zeros
+#' down the diagonal, while affinity matrices are assumed to have
+#' non-zero values down the diagonal. This is detected automatically using
+#' `data[0,0]`. You can override this detection with
+#' `knn.dist.method='precomputed_distance'` or
+#' `knn.dist.method='precomputed_affinity'`.
+#' @param mds.method string, optional, default: 'metric'
+#' choose from 'classic', 'metric', and 'nonmetric'
+#' which MDS algorithm is used for dimensionality reduction
+#' @param mds.dist.method string, optional, default: 'euclidean'
+#' recommended values: 'euclidean' and 'cosine'
+#' @param t.max int, optional, default: 100.
+#' Maximum value of t to test for automatic t selection.
+#' @param npca int, optional, default: 100
+#' Number of principal components to use for calculating
+#' neighborhoods. For extremely large datasets, using
+#' n_pca < 20 allows neighborhoods to be calculated in
+#' log(n_samples) time.
+#' @param plot.optimal.t boolean, optional, default: FALSE
+#' If TRUE, produce a plot showing the Von Neumann Entropy
+#' curve for automatic t selection.
+#' @param verbose `int` or `boolean`, optional (default : 1)
+#' If `TRUE` or `> 0`, print verbose updates.
+#' @param n.jobs `int`, optional (default: 1)
+#' The number of jobs to use for the computation.
+#' If -1 all CPUs are used. If 1 is given, no parallel computing code is
+#' used at all, which is useful for debugging.
+#' For n_jobs below -1, (n.cpus + 1 + n.jobs) are used. Thus for
+#' n_jobs = -2, all CPUs but one are used
+#' @param seed.use int or `NA`, random state (default: `42`)
+#' @param reduction.name dimensional reduction name, specifies the position in
+#' the object$dr list. phate by default
+#' @param reduction.key dimensional reduction key, specifies the string before
+#' the number for the dimension names. PHATE_ by default
+#' @param k Deprecated. Use `knn`.
+#' @param alpha Deprecated. Use `decay`.
+#' @param ... other parameters to phateR::phate
+#'
+#' @return Returns a Seurat object containing a PHATE representation
+#'
+#' @references Moon K, van Dijk D, Wang Z, Gigante S,
+#' Burkhardt D, Chen W, van den Elzen A,
+#' Hirn M, Coifman R, Ivanova N, Wolf G and Krishnaswamy S (2017).
+#' "Visualizing Transitions and Structure for High Dimensional Data
+#' Exploration." _bioRxiv_, pp. 120378. doi: 10.1101/120378
+#' (URL: http://doi.org/10.1101/120378),
+#' <URL: https://www.biorxiv.org/content/early/2017/12/01/120378>.
+#' @examples
+#' if (reticulate::py_module_available("phate")) {
+#'
+#' # Load data
+#' pbmc_small
+#'
+#' # Run PHATE with default parameters
+#' pbmc_small <- RunPHATE(object = pbmc_small)
+#' # Plot results
+#' DimPlot(object = pbmc_small, reduction = 'phate')
+#'
+#' # Try smaller `k` for a small dataset, and larger `t` for a noisy embedding
+#' pbmc_small <- RunPHATE(object = pbmc_small, k = 4, t = 12)
+#' # Plot results
+#' DimPlot(object = pbmc_small, reduction = 'phate')
+#'
+#' # For increased emphasis on local structure, use sqrt potential
+#' pbmc_small <- RunPHATE(object = pbmc_small, gamma = 0)
+#' # Plot results
+#' DimPlot(object = pbmc_small, reduction = 'phate')
+#'
+#' }
+#'
+#' @export
+#'
+RunPHATE <- function(
+  object,
+  dims = NULL,
+  reduction = 'pca',
+  features = NULL,
+  assay = 'RNA',
+  n.components = 2L,
+  knn = 20L,
+  decay = 40L,
+  n.landmark=2000L,
+  gamma = 1,
+  t = "auto",
+  mds.solver = 'sgd',
+  knn.dist.method = "euclidean",
+  mds.method = "metric",
+  mds.dist.method = "euclidean",
+  t.max = 100,
+  npca = 40,
+  plot.optimal.t = FALSE,
+  verbose = 1,
+  n.jobs = 1,
+  seed.use = 42,
+  reduction.name = "phate",
+  reduction.key = "PHATE_",
+  k = NULL,
+  alpha = NULL,
+  ...
+) {
+  assay <- assay %||% DefaultAssay(object = object)
+  if (!is.null(x = dims) && !is.null(x = features)) {
+    stop("Please specify only one of the following arguments: dims or features")
+  }
+  if (!is.null(x = features)) {
+    data.use <- t(x = GetAssayData(object = object, slot = 'data', assay = assay)[features, ])
+  } else if (!is.null(x = dims)) {
+    data.use <- Embeddings(object[[reduction]])[, dims]
+    assay <- assay %||% DefaultAssay(object = object[[reduction]])
+  } else {
+    data.use <- Embeddings(object[[reduction]])
+    assay <- assay %||% DefaultAssay(object = object[[reduction]])
+  }
+  object[[reduction.name]] <- RunPHATE_internal(
+    object = data.use,
+    assay = assay,
+    n.components = n.components,
+    knn = knn,
+    decay = decay,
+    n.landmark = n.landmark,
+    gamma = gamma,
+    t = t,
+    knn.dist.method = knn.dist.method,
+    mds.solver = mds.solver,
+    mds.method = mds.method,
+    mds.dist.method = mds.dist.method,
+    t.max = t.max,
+    npca = npca,
+    plot.optimal.t = plot.optimal.t,
+    verbose = verbose,
+    n.jobs = n.jobs,
+    seed.use = seed.use,
+    reduction.key = reduction.key,
+    k = k,
+    alpha = alpha,
+    ...
+  )
+  object <- LogSeuratCommand(object = object)
+  return(object)
+}
+
+
+#' Run PHATE from a data matrix
+#'
+#' @param object matrix (n_samples, n_dimensions) 2 dimensional input data array with n_samples samples and n_dimensions dimensions.
+#' If knn.dist.method is 'precomputed', data is treated as a (n_samples, n_samples) distance or affinity matrix
+#' @param assay Assay to pull data for when using \code{features}
+#' @param n.components Total number of dimensions to embed in PHATE.
+#' @param knn int, optional, default: 5
+#' number of nearest neighbors on which to build kernel
+#' @param decay int, optional, default: 40
+#' sets decay rate of kernel tails.
+#' If NA, alpha decaying kernel is not used
+#' @param n.landmark int, optional, default: 2000
+#' number of landmarks to use in fast PHATE
+#' @param gamma float, optional, default: 1
+#' Informational distance constant between -1 and 1.
+#' `gamma=1` gives the PHATE log potential, `gamma=0` gives
+#' a square root potential.
+#' @param t int, optional, default: 'auto'
+#' power to which the diffusion operator is powered
+#' sets the level of diffusion
+#' @param mds.solver {'sgd', 'smacof'}, optional, default: 'sgd'
+#' which solver to use for metric MDS. SGD is substantially faster,
+#' but produces slightly less optimal results. Note that SMACOF was used
+#' for all figures in the PHATE paper.
+#' @param knn.dist.method string, optional, default: 'euclidean'.
+#' recommended values: 'euclidean', 'cosine', 'precomputed'
+#' Any metric from `scipy.spatial.distance` can be used
+#' distance metric for building kNN graph. If 'precomputed',
+#' `data` should be an n_samples x n_samples distance or
+#' affinity matrix. Distance matrices are assumed to have zeros
+#' down the diagonal, while affinity matrices are assumed to have
+#' non-zero values down the diagonal. This is detected automatically using
+#' `data[0,0]`. You can override this detection with
+#' `knn.dist.method='precomputed_distance'` or
+#' `knn.dist.method='precomputed_affinity'`.
+#' @param mds.method string, optional, default: 'metric'
+#' choose from 'classic', 'metric', and 'nonmetric'
+#' which MDS algorithm is used for dimensionality reduction
+#' @param mds.dist.method string, optional, default: 'euclidean'
+#' recommended values: 'euclidean' and 'cosine'
+#' @param t.max int, optional, default: 100.
+#' Maximum value of t to test for automatic t selection.
+#' @param npca int, optional, default: 100
+#' Number of principal components to use for calculating
+#' neighborhoods. For extremely large datasets, using
+#' n_pca < 20 allows neighborhoods to be calculated in
+#' log(n_samples) time.
+#' @param plot.optimal.t boolean, optional, default: FALSE
+#' If TRUE, produce a plot showing the Von Neumann Entropy
+#' curve for automatic t selection.
+#' @param verbose `int` or `boolean`, optional (default : 1)
+#' If `TRUE` or `> 0`, print verbose updates.
+#' @param n.jobs `int`, optional (default: 1)
+#' The number of jobs to use for the computation.
+#' If -1 all CPUs are used. If 1 is given, no parallel computing code is
+#' used at all, which is useful for debugging.
+#' For n_jobs below -1, (n.cpus + 1 + n.jobs) are used. Thus for
+#' n_jobs = -2, all CPUs but one are used
+#' @param seed.use int or `NA`, random state (default: `42`)
+#' @param reduction.key dimensional reduction key, specifies the string before
+#' the number for the dimension names. PHATE_ by default
+#' @param k Deprecated. Use `knn`.
+#' @param alpha Deprecated. Use `decay`.
+#' @param ... other parameters to phateR::phate
+
+#' @export
+#'
+RunPHATE_internal <- function(
+  object,
+  assay = NULL,
+  n.components = 2L,
+  knn = 20L,
+  decay = 40L,
+  n.landmark=2000L,
+  gamma = 1,
+  t = "auto",
+  mds.solver = "sgd",
+  knn.dist.method = "euclidean",
+  mds.method = "metric",
+  mds.dist.method = "euclidean",
+  t.max=100,
+  npca = 40,
+  plot.optimal.t = FALSE,
+  verbose = 1,
+  n.jobs = 1,
+  seed.use = 42,
+  reduction.key = "PHATE_",
+  k = NULL,
+  alpha = NULL,
+  ...
+) {
+  # if (!PackageCheck('phateR', error = FALSE)) {
+  #   stop("Please install phateR - learn more at https://github.com/KrishnaswamyLab/phateR")
+  # }
+  if (!is.null(k)) {
+    message("Argument k is deprecated. Using knn instead.")
+    knn <- k
+  }
+  if (!is.null(alpha)) {
+    message("Argument alpha is deprecated. Using decay instead.")
+    decay <- alpha
+  }
+  #  CheckDots(...)
+  phate_output <- phateR::phate(
+    object,
+    ndim = n.components,
+    knn = knn,
+    decay = decay,
+    n.landmark = n.landmark,
+    gamma = gamma,
+    t = t,
+    knn.dist.method = knn.dist.method,
+    init = NULL,
+    mds.solver = mds.solver,
+    mds.method = mds.method,
+    mds.dist.method = mds.dist.method,
+    t.max = t.max,
+    npca = npca,
+    plot.optimal.t = plot.optimal.t,
+    verbose = verbose,
+    n.jobs = n.jobs,
+    seed = seed.use,
+    ...
+  )
+  phate_output <- as.matrix(phate_output)
+  colnames(x = phate_output) <- paste0(reduction.key, 1:ncol(x = phate_output))
+  rownames(x = phate_output) <- rownames(object)
+  phate.reduction <- CreateDimReducObject(
+    embeddings = phate_output,
+    key = reduction.key,
+    assay = assay
+  )
+  return(phate.reduction)
 }
 
 

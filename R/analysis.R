@@ -22,14 +22,14 @@
 #' @import ggplot2
 #' @importFrom plyr ddply as.quoted
 computeProportion <- function(object, x = "cellType", fill = "condition", facet = NULL, colors.use = NULL, n.colors = 8, n.row = 1, title.name = NULL, legend.title = NULL,
-                              xlabel = NULL, ylabel = "Composition (%)", width = 0.8,
+                              xlabel = NULL, ylabel = "Cellular composition (%)", width = 0.8,
                               show.legend = TRUE, x.lab.rot = TRUE, text.size = 10, flip = FALSE) {
 
   df <- plyr::ddply(object@meta.data, plyr::as.quoted(c(x,fill)), nrow)
 
   gg <- ggplot(df, aes_string(x = x, y = "V1", fill = fill)) +
     geom_bar(stat="identity", position="fill", width = width) +
-    scale_y_continuous(name = "Composition (%)", labels = c(0,25,50,75,100))
+    scale_y_continuous(name = ylabel, labels = c(0,25,50,75,100))
   if (!is.null(facet)) {
     gg <- gg + facet_wrap(facet, nrow = n.row)
   }
@@ -76,6 +76,8 @@ computeProportion <- function(object, x = "cellType", fill = "condition", facet 
 #' @param logfc.threshold Threshold of Log Fold Change
 #' @param do.plot whether plot the heatmap
 #' @param gg.return whether return the ggplot object
+#' @param file.name if not NULL, it will automatically save a PDF figure of the heatmap
+#' @param width,height set the figure size when saving figures
 #' @param n.top the number of genes per cell group shown in the heatmap
 #' @param additional.group.by A vector of variables to group cells by
 #' @param colors.use A list of colors to use for the color bar. e.g., colors.use = list(ident = c("red","blue"))
@@ -86,7 +88,8 @@ computeProportion <- function(object, x = "cellType", fill = "condition", facet 
 #' @export
 #'
 identifyDEG <- function(object, ident.1 = NULL, ident.2 = NULL, group.by = NULL, grouping.var = NULL, only.pos = TRUE, min.pct = 0.25, logfc.threshold = 0.25, test.use = "wilcox",
-                        do.plot = TRUE, gg.return = FALSE, n.top = 10, additional.group.by = NULL, colors.use = NULL, ...) {
+                        do.plot = TRUE, gg.return = FALSE, file.name = "heatmap_DEG", width = NA, height = NA,
+                        n.top = 10, additional.group.by = NULL, colors.use = NULL, ...) {
   if (is.null(group.by)) {
     message("The identity classes (i.e., active.ident) is used as default for testing")
   } else if (group.by %in% colnames(object@meta.data)){
@@ -126,7 +129,9 @@ identifyDEG <- function(object, ident.1 = NULL, ident.2 = NULL, group.by = NULL,
     }, error = function(e) {
       doHeatmap(object, features = top.markers$gene, group.by = group.by, additional.group.by = additional.group.by, colors.use = colors.use)
     })
-    ggsave(filename = paste0("heatmap_DEG_analysis_", group.by,".pdf"), device = "pdf")
+    if (!is.null(file.name)) {
+      ggsave(filename = paste0(file.name,"_", group.by, ".pdf"), plot=gg,  units = 'in', height = height, width = width, device = "pdf")
+    }
     print(gg)
   }
   if (gg.return) {
@@ -170,7 +175,7 @@ identifyDEG <- function(object, ident.1 = NULL, ident.2 = NULL, group.by = NULL,
 #'
 getEnrichedGO <- function(df, OrgDb = c("org.Mm.eg.db", "org.Hs.eg.db"), category = c("BP", "MF", "KEGG"), organism = c("mouse", "hsa"), GO.old = NULL, idents = NULL, invert = FALSE,
                           color.heatmap = "Reds", n.colors = 8, direction = 1, dot.size = 3,
-                          title.name = "GO enrichment analysis", legend.remove = FALSE,
+                          title.name = " enrichment analysis", legend.remove = FALSE,
                           file.name = "GO_comparison_DEG_clusters", width = NA, height = NA, gg.return = FALSE,
                           showCategory = 10, pvalueCutoff  = 0.01, qvalueCutoff = 0.05,
                           do.simplify = TRUE, simplifyCutoff = 0.7,
@@ -178,6 +183,9 @@ getEnrichedGO <- function(df, OrgDb = c("org.Mm.eg.db", "org.Hs.eg.db"), categor
   category <- match.arg(category)
   OrgDb <- match.arg(OrgDb)
   organism <- match.arg(organism)
+  if (!is.null(title.name)) {
+    title.name <- paste0(category,title.name)
+  }
   if (!("p_val" %in% colnames(df))) {
     warning("p_val is not a colname in df! Set it to be zero!!")
     df$p_val <- 0
