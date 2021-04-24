@@ -338,6 +338,9 @@ vlnPlot <- function(object, features, colors.use = NULL, colors.ggplot = FALSE,
       colors.use <- scPalette(numCluster)
     }
   }
+  for (ii in 1:length(comparisons)) {
+    comparisons[[ii]] <- plyr::mapvalues(comparisons[[ii]], from = comparisons[[ii]],to = levels(Idents(object))[as.numeric(comparisons[[ii]])])
+  }
   if (combine) {
     gg <- VlnPlot(object, features, idents = idents, group.by = group.by, split.by = split.by,
                   pt.size = pt.size, cols = colors.use, combine = combine,...)
@@ -358,7 +361,7 @@ vlnPlot <- function(object, features, colors.use = NULL, colors.ggplot = FALSE,
     }
   } else {
     gg <- VlnPlot(object, features, idents = idents, group.by = group.by, split.by = split.by,
-                  pt.size = pt.size, cols = colors.use, combine = combine, ...)
+                  pt.size = pt.size, cols = colors.use, combine = combine)
     if (stat.add) {
       # change the y-axis tick to only max value
       ymaxs<- purrr::map_dbl(gg, extract_max)
