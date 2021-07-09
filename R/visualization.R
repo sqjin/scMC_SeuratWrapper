@@ -438,8 +438,8 @@ StackedVlnPlot<- function(object, features, idents = NULL, split.by = NULL,
   }
   if (is.null(vjust.x) | is.null(hjust.x)) {
     angle=c(0, 45, 90)
-    hjust=c(0, 0.5, 1)
-    vjust=c(0, 0.5, 0.5)
+    hjust=c(0, 1, 1)
+    vjust=c(0, 1, 0.5)
     vjust.x = vjust[angle == angle.x]
     hjust.x = hjust[angle == angle.x]
   }
