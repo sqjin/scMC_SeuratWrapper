@@ -1267,5 +1267,22 @@ RunPHATE_internal <- function(
   )
   return(phate.reduction)
 }
+                         
+ 
+compareDistribution <- function(df, color.use = NULL, title = NULL, group.labels = c("Brachial", "Lumbar"), alpha = 0.6) {
+  gg <- ggplot(df, aes(x=data, fill=group)) +
+    geom_density(alpha=alpha) +
+    labs(title = title, x = "Expression levels", y = "Density") + theme_classic() +
+    theme(plot.title = element_text(size = 10, face = "bold", hjust = 0.5)) +
+    theme(text = element_text(size = 10)) + theme(legend.title = element_blank())
+  if (is.null(color.use)) {
+    gg <- gg + scale_color_manual(name = "", labels = group.labels)
+  } else {
+    gg <- gg + scale_color_manual(values = color.use, name = "", labels = group.labels)
+  }
+  return(gg)
+}
+                         
+                         
 
 
