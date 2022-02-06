@@ -178,7 +178,7 @@ getEnrichedGO <- function(df, OrgDb = c("org.Mm.eg.db", "org.Hs.eg.db"), categor
                           title.name = " enrichment analysis", legend.remove = FALSE,
                           file.name = "GO_comparison_DEG_clusters", width = NA, height = NA, gg.return = FALSE,
                           showCategory = 10, pvalueCutoff  = 0.01, qvalueCutoff = 0.05,
-                          do.simplify = TRUE, simplifyCutoff = 0.7,
+                          do.simplify = TRUE, simplifyCutoff = 0.7, label_format = 1000,
                           p_val = 0.01, text.size = 10) {
   category <- match.arg(category)
   OrgDb <- match.arg(OrgDb)
@@ -200,7 +200,7 @@ getEnrichedGO <- function(df, OrgDb = c("org.Mm.eg.db", "org.Hs.eg.db"), categor
       }
     }
     # Create a list with genes from each cell group
-
+    
     if (is.null(GO.old)) {
       gene.sets <- list()
       for (i in 1:length(clusters)) {
@@ -212,7 +212,7 @@ getEnrichedGO <- function(df, OrgDb = c("org.Mm.eg.db", "org.Hs.eg.db"), categor
         } else {
           gene.sets[[name]] <- as.character(genes)
         }
-
+        
       }
       if (category == "KEGG") {
         compGO <- compareCluster(gene.sets, fun = "enrichKEGG", keyType = "ncbi-geneid", organism = organism, pvalueCutoff  = pvalueCutoff, qvalueCutoff = qvalueCutoff)
@@ -222,7 +222,7 @@ getEnrichedGO <- function(df, OrgDb = c("org.Mm.eg.db", "org.Hs.eg.db"), categor
           compGO <- simplify(compGO, cutoff = simplifyCutoff, by="p.adjust", select_fun=min)
         }
       }
-
+      
     } else {
       compGO <- GO.old
     }
@@ -242,13 +242,13 @@ getEnrichedGO <- function(df, OrgDb = c("org.Mm.eg.db", "org.Hs.eg.db"), categor
         # compGO <- enrichGO(gene.sets[[idents]], OrgDb = OrgDb,  keyType = "ENTREZID", ont = category, pvalueCutoff  = pvalueCutoff, qvalueCutoff = qvalueCutoff)
         compGO <- enrichGO(gene.sets[[idents]], OrgDb = OrgDb,  keyType = "SYMBOL", ont = category, pvalueCutoff  = pvalueCutoff, qvalueCutoff = qvalueCutoff)
       }
-
+      
     } else {
       compGO <- GO.old
     }
   }
-
-  gg <- dotplot(compGO, showCategory = showCategory, title = title.name) +
+  
+  gg <- dotplot(compGO, showCategory = showCategory, title = title.name, label_format = label_format) +
     theme(axis.text.x=element_text(angle = 45, hjust = 1,size = rel(1))) +
     theme(axis.text.x = element_text(size = text.size), axis.text.y = element_text(size = text.size)) +
     theme(plot.title = element_text(size = 10, face = "bold", hjust = 0.5))
@@ -257,8 +257,8 @@ getEnrichedGO <- function(df, OrgDb = c("org.Mm.eg.db", "org.Hs.eg.db"), categor
   } else {
     gg <- gg + scale_radius(range = c(1, dot.size),  name = "Gene count")
   }
-
-
+  
+  
   if (!is.null(color.heatmap)) {
     if (length(color.heatmap) == 1) {
       color.heatmap.use <- tryCatch({
