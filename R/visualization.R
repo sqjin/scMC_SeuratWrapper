@@ -238,6 +238,7 @@ featurePlot <- function(object, features, colormap = NULL, n.colors = 9, color.d
 #' (for example, orig.ident); pass 'ident' to group by identity class
 #' @param split.by Name of a metadata column to split plot by;
 #' @param legend.width legend width
+#' @param legend.title legend title 
 #' @param scale whther show x-axis text
 #' @param col.min Minimum scaled average expression threshold (everything smaller will be set to this)
 #' @param col.max Maximum scaled average expression threshold (everything larger will be set to this)
@@ -256,9 +257,9 @@ featurePlot <- function(object, features, colormap = NULL, n.colors = 9, color.d
 #' @import ggplot2
 #' @importFrom Seurat DotPlot
 dotPlot <- function(object, features, rotation = TRUE, colormap = "OrRd", color.direction = 1, scale = TRUE, col.min = -2.5, col.max = 2.5, dot.scale = 6, assay = "RNA",
-                    idents = NULL, group.by = NULL, split.by = NULL, legend.width = 0.5,
+                    idents = NULL, group.by = NULL, split.by = NULL, legend.width = 0.5, legend.title = "Scaled expression",
                     angle.x = 45, hjust.x = 1, angle.y = 0, hjust.y = 0.5, show.legend = TRUE, ...) {
-
+  
   gg <- DotPlot(object, features = features, assay = assay, cols = c("blue", "red"),
                 scale = scale, col.min = col.min, col.max = col.max, dot.scale = dot.scale,
                 idents = idents, group.by = group.by, split.by = split.by,...)
@@ -266,18 +267,18 @@ dotPlot <- function(object, features, rotation = TRUE, colormap = "OrRd", color.
     theme(axis.text.x = element_text(size = 10), axis.text.y = element_text(size = 10), axis.line = element_line(colour = 'black')) +
     theme(plot.title = element_text(size = 10, face = "bold", hjust = 0.5))+
     theme(axis.text.x = element_text(angle = angle.x, hjust = hjust.x), axis.text.y = element_text(angle = angle.y, hjust = hjust.y))
-
+  
   gg <- gg + theme(legend.title = element_text(size = 10), legend.text = element_text(size = 8))
   if (is.null(split.by)) {
-    gg <- gg + guides(color = guide_colorbar(barwidth = legend.width, title = "Scaled expression"),size = guide_legend(title = 'Percent expressed'))
+    gg <- gg + guides(color = guide_colorbar(barwidth = legend.width, title = legend.title),size = guide_legend(title = 'Percent expressed'))
   }
-
+  
   if (rotation) {
     gg <- gg + coord_flip()
   }
   if (!is.null(colormap)) {
     if (is.null(split.by)) {
-      gg <- gg + scale_color_distiller(palette = colormap, direction = color.direction, guide = guide_colorbar(title = "Scaled Expression", ticks = T, label = T, barwidth = legend.width), na.value = "lightgrey")
+      gg <- gg + scale_color_distiller(palette = colormap, direction = color.direction, guide = guide_colorbar(title = legend.title, ticks = T, label = T, barwidth = legend.width), na.value = "lightgrey")
     }
   }
   if (!show.legend) {
@@ -285,6 +286,7 @@ dotPlot <- function(object, features, rotation = TRUE, colormap = "OrRd", color.
   }
   return(gg)
 }
+
 
 
 #' Violin plot
