@@ -167,6 +167,7 @@ identifyDEG <- function(object, ident.1 = NULL, ident.2 = NULL, group.by = NULL,
 #' @param qvalueCutoff value cutoff on enrichment tests to report as significant.
 #' @param do.simplify whether simply the GO terms by removing redundant terms.
 #' @param simplifyCutoff cutoff to use for simplifying the GO terms
+#' @param label_format a numeric value sets wrap length, alternatively a custom function to format axis labels
 #' @param p_val cutoff associated with each gene when performing the DEG analysis
 #' @param text.size Font size of the figure
 #'
