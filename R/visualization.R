@@ -445,22 +445,23 @@ StackedVlnPlot<- function(object, features, idents = NULL, split.by = NULL,
     vjust.x = vjust[angle == angle.x]
     hjust.x = hjust[angle == angle.x]
   }
-
+  
   plot_list<- purrr::map(features, function(x) modify_vlnplot(object = object, features = x, idents = idents, split.by = split.by, cols = colors.use, pt.size = pt.size,
                                                               show.text.y = show.text.y, line.size = line.size, ...))
-
+  
   # Add back x-axis title to bottom plot. patchwork is going to support this?
   plot_list[[length(plot_list)]]<- plot_list[[length(plot_list)]] +
     theme(axis.text.x=element_text(), axis.ticks.x = element_line()) +
     theme(axis.text.x = element_text(angle = angle.x, hjust = hjust.x, vjust = vjust.x)) +
     theme(axis.text.x = element_text(size = 10))
-
-  # change the y-axis tick to only max value
-  ymaxs<- purrr::map_dbl(plot_list, extract_max)
-  plot_list<- purrr::map2(plot_list, ymaxs, function(x,y) x +
-                            scale_y_continuous(breaks = c(y)) +
-                            expand_limits(y = y))
-
+  
+  # # change the y-axis tick to only max value
+  # ymaxs<- purrr::map_dbl(plot_list, extract_max)
+  # print(ymaxs)
+  # plot_list<- purrr::map2(plot_list, ymaxs, function(x,y) x +
+  #                           scale_y_continuous(breaks = c(y)) +
+  #                           expand_limits(y = y))
+  
   p<- patchwork::wrap_plots(plotlist = plot_list, ncol = 1)
   return(p)
 }
@@ -504,8 +505,19 @@ modify_vlnplot<- function(object,
                  axis.text.y = element_text(size = rel(1)),
                  plot.margin = plot.margin ) +
     theme(axis.text.y = element_text(size = 8))
+ 
+  p <- p + scale_y_continuous(labels = function(x) {
+    idx0 = which(x == 0)
+    if (idx0 > 1) {
+      c(rep(x = "", times = idx0-1), "0",rep(x = "", times = length(x) -2-idx0), x[length(x) - 1], "")
+    } else {
+      c("0", rep(x = "", times = length(x)-3), x[length(x) - 1], "")
+    }
+  })
+   #  #c(rep(x = "", times = length(x)-2), x[length(x) - 1], ""))
+    
   p <- p + theme(element_line(size=line.size))
-
+  
   if (!show.text.y) {
     p <- p + theme(axis.ticks.y=element_blank(), axis.text.y=element_blank())
   }
@@ -517,7 +529,7 @@ modify_vlnplot<- function(object,
 #' @importFrom  ggplot2 ggplot_build
 extract_max<- function(p){
   ymax<- max(ggplot_build(p)$layout$panel_scales_y[[1]]$range$range)
-  return(ceiling(ymax))
+  return(signif(ymax,2))
 }
 
 
