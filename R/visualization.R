@@ -314,6 +314,7 @@ dotPlot <- function(object, features, rotation = TRUE, colormap = "OrRd", color.
 #' @param label.size label size
 #' @param label.x numeric Coordinates (in data units) to be used for absolute positioning of the label. If too short they will be recycled.
 #' @param y.adjust adjust the y.max when stat.add is TRUE
+#' @param y.adjust.scale scale factor to adjust the y.max when stat.add is TRUE and y.adjust is NULL
 #' @param combine Combine plots into a single patchworked ggplot object. If FALSE, return a list of ggplot objects
 #' @param show.legend whether show the legend
 #' @param ... Extra parameters passed to VlnPlot from Seurat package
@@ -330,10 +331,15 @@ vlnPlot <- function(object, features, colors.use = NULL, colors.ggplot = FALSE,
                     idents = NULL, group.by = NULL, split.by = NULL, fill.by = "ident",
                     show.text.x = TRUE, angle.x = 45, hjust.x = 1,
                     show.median = FALSE, median.size = 1, show.boxplot = FALSE, pt.size = 0,
-                    stat.add = FALSE, comparisons = list(c("1","2")), stat.method = "wilcox.test", label.format = "p.format", label.size = 3, label.x = NULL, y.adjust = 1,
+                    stat.add = FALSE, comparisons = list(c("1","2")), stat.method = "wilcox.test", label.format = "p.format", label.size = 3, label.x = NULL, y.adjust = NULL, y.adjust.scale = 1/5, 
                     combine = FALSE, show.legend = FALSE, ...) {
   if (is.null(colors.use)) {
-    numCluster <- length(levels(Idents(object)))
+    if (is.null(group.by)) {
+      cell.levels <- levels(Idents(object))
+    } else {
+      cell.levels <- levels(object@meta.data[,group.by])
+    }
+    numCluster <- length(cell.levels)
     if (colors.ggplot) {
       colors.use <- NULL
     } else {
@@ -341,7 +347,7 @@ vlnPlot <- function(object, features, colors.use = NULL, colors.ggplot = FALSE,
     }
   }
   for (ii in 1:length(comparisons)) {
-    comparisons[[ii]] <- plyr::mapvalues(comparisons[[ii]], from = comparisons[[ii]],to = levels(Idents(object))[as.numeric(comparisons[[ii]])])
+    comparisons[[ii]] <- plyr::mapvalues(comparisons[[ii]], from = comparisons[[ii]],to = cell.levels[as.numeric(comparisons[[ii]])])
   }
   if (combine) {
     gg <- VlnPlot(object, features, idents = idents, group.by = group.by, split.by = split.by,
@@ -367,6 +373,9 @@ vlnPlot <- function(object, features, colors.use = NULL, colors.ggplot = FALSE,
     if (stat.add) {
       # change the y-axis tick to only max value
       ymaxs<- purrr::map_dbl(gg, extract_max)
+      if (is.null(y.adjust)) {
+        y.adjust <- signif(ymaxs*y.adjust.scale,2)
+      }
       gg<- purrr::map2(gg, ymaxs + y.adjust, function(x,y) x +
                          scale_y_continuous(breaks = c(y)) +
                          expand_limits(y = y))
